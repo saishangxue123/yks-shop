@@ -1,0 +1,9 @@
+server:
+  port: 0
+
+spring:
+  datasource:
+    url: jdbc:h2:mem:yks-shop-test;MODE=MySQL;DB_CLOSE_DELAY=-1
+  jpa:
+    hibernate:
+      ddl-auto: create-drop
