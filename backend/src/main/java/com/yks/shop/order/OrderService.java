@@ -25,6 +25,7 @@ import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.UUID;
 
 @Service
 public class OrderService {
@@ -37,6 +38,7 @@ public class OrderService {
     private final PurchaseLimitService limits;
     private final CouponService coupons;
     private final FreightService freight;
+    private final SubmitTokenRepository submitTokens;
 
     public OrderService(OrderRepository orders,
                         OrderLineRepository lines,
@@ -45,7 +47,8 @@ public class OrderService {
                         PricingService pricing,
                         PurchaseLimitService limits,
                         CouponService coupons,
-                        FreightService freight) {
+                        FreightService freight,
+                        SubmitTokenRepository submitTokens) {
         this.orders = orders;
         this.lines = lines;
         this.carts = carts;
@@ -54,17 +57,27 @@ public class OrderService {
         this.limits = limits;
         this.coupons = coupons;
         this.freight = freight;
+        this.submitTokens = submitTokens;
     }
 
     public Quote preview(Long userId, boolean fromCart, List<SkuQty> items, Long couponInstanceId, String address) {
         Quote quote = pricing.quote(userId, resolve(userId, fromCart, items), couponInstanceId, false);
         applyFreight(quote, address);
+        SubmitToken token = new SubmitToken();
+        token.setToken(UUID.randomUUID().toString().replace("-", ""));
+        token.setUserId(userId);
+        submitTokens.save(token);
+        quote.setSubmitToken(token.getToken());
         return quote;
     }
 
     @Transactional
-    public OrderView create(Long userId, boolean fromCart, List<SkuQty> items, Long couponInstanceId,
+    public OrderView create(Long userId, String submitToken, boolean fromCart, List<SkuQty> items, Long couponInstanceId,
                             String receiverName, String receiverPhone, String address, String remark) {
+        SubmitToken held = holdSubmitToken(userId, submitToken);
+        if (held.getOrderNo() != null) {
+            return detail(userId, held.getOrderNo(), false);
+        }
         List<SkuQty> resolved = resolve(userId, fromCart, items);
         Quote quote = pricing.quote(userId, resolved, couponInstanceId, true);
         applyFreight(quote, address);
@@ -118,7 +131,20 @@ public class OrderService {
         if (fromCart) {
             carts.deleteByUserIdAndSkuIdIn(userId, resolved.stream().map(SkuQty::skuId).toList());
         }
+        held.setOrderNo(orderNo);
         return detail(userId, orderNo, false);
+    }
+
+    private SubmitToken holdSubmitToken(Long userId, String submitToken) {
+        if (submitToken == null || submitToken.isBlank()) {
+            throw new BizException("请先确认订单");
+        }
+        SubmitToken held = submitTokens.lockByToken(submitToken.trim())
+                .orElseThrow(() -> new BizException("结算已失效，请重新确认订单"));
+        if (!userId.equals(held.getUserId())) {
+            throw new BizException("结算已失效，请重新确认订单");
+        }
+        return held;
     }
 
     @Transactional

@@ -62,27 +62,33 @@ class ShopFlowTest {
         assertEquals(0, quote.getCouponDiscount().compareTo(new BigDecimal("30.00")));
         assertEquals(0, quote.getPayAmount().compareTo(new BigDecimal("177.00")));
 
-        OrderService.OrderView created = orders.create(demo.getId(), false, List.of(new SkuQty("S1001", 3)), couponId,
+        String submitToken = token(demo.getId());
+        OrderService.OrderView created = orders.create(demo.getId(), submitToken, false, List.of(new SkuQty("S1001", 3)), couponId,
                 "演示买家", "13800000000", "杭州市西湖区演示路 1 号", "");
         assertEquals("PENDING_PAY", created.status());
         assertEquals(37, skus.findBySkuId("S1001").orElseThrow().getStock());
         assertEquals("USED", coupons.findById(couponId).orElseThrow().getStatus());
+
+        OrderService.OrderView repeated = orders.create(demo.getId(), submitToken, false, List.of(new SkuQty("S1001", 3)), couponId,
+                "演示买家", "13800000000", "杭州市西湖区演示路 1 号", "");
+        assertEquals(created.orderNo(), repeated.orderNo());
+        assertEquals(37, skus.findBySkuId("S1001").orElseThrow().getStock());
 
         orders.cancel(demo.getId(), created.orderNo());
         assertEquals(40, skus.findBySkuId("S1001").orElseThrow().getStock());
         assertEquals("UNUSED", coupons.findById(couponId).orElseThrow().getStatus());
 
         BizException pending = assertThrows(BizException.class, () -> orders.create(
-                demo.getId(), false, List.of(new SkuQty("S1005", 1)), null,
+                demo.getId(), token(demo.getId()), false, List.of(new SkuQty("S1005", 1)), null,
                 "演示买家", "13800000000", "杭州市西湖区演示路 1 号", ""));
         assertTrue(pending.getMessage().contains("未到开售时间"));
 
         BizException overLimit = assertThrows(BizException.class, () -> orders.create(
-                demo.getId(), false, List.of(new SkuQty("S1004", 3)), null,
+                demo.getId(), token(demo.getId()), false, List.of(new SkuQty("S1004", 3)), null,
                 "演示买家", "13800000000", "杭州市西湖区演示路 1 号", ""));
         assertTrue(overLimit.getMessage().contains("超出限购"));
 
-        OrderService.OrderView limited = orders.create(demo.getId(), false, List.of(new SkuQty("S1004", 2)), null,
+        OrderService.OrderView limited = orders.create(demo.getId(), token(demo.getId()), false, List.of(new SkuQty("S1004", 2)), null,
                 "演示买家", "13800000000", "杭州市西湖区演示路 1 号", "");
         orders.pay(demo.getId(), limited.orderNo());
         PurchaseLimitLedger ledger = ledgers.findAll().stream()
@@ -93,8 +99,12 @@ class ShopFlowTest {
         assertEquals(2, ledger.getConsumed());
 
         BizException again = assertThrows(BizException.class, () -> orders.create(
-                demo.getId(), false, List.of(new SkuQty("S1004", 1)), null,
+                demo.getId(), token(demo.getId()), false, List.of(new SkuQty("S1004", 1)), null,
                 "演示买家", "13800000000", "杭州市西湖区演示路 1 号", ""));
         assertTrue(again.getMessage().contains("超出限购"));
+    }
+
+    private String token(Long userId) {
+        return orders.preview(userId, false, List.of(new SkuQty("S1002", 1)), null, "杭州市西湖区演示路 1 号").getSubmitToken();
     }
 }

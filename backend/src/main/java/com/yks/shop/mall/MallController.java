@@ -91,6 +91,7 @@ public class MallController {
     public ApiResult<OrderService.OrderView> create(@Valid @RequestBody CreateOrderRequest request) {
         return ApiResult.ok(orders.create(
                 AuthContext.userId(),
+                request.submitToken(),
                 request.fromCart(),
                 request.items(),
                 request.couponInstanceId(),
@@ -168,7 +169,8 @@ public class MallController {
             @NotBlank(message = "请填写收货人") String receiverName,
             @NotBlank(message = "请填写手机号") String receiverPhone,
             @NotBlank(message = "请填写地址") String address,
-            String remark
+            String remark,
+            @NotBlank(message = "请先确认订单") String submitToken
     ) {
     }
 }

@@ -48,7 +48,7 @@
       <p>优惠券 -¥{{ money(quote.couponDiscount) }}</p>
       <p class="price">应付 ¥{{ money(quote.payAmount) }}</p>
       <p v-if="quote.blockReason" class="notice">{{ quote.blockReason }}</p>
-      <button class="btn" :disabled="!quote.canSubmit || submitting" @click="submit">提交订单</button>
+      <button class="btn" :disabled="!quote.canSubmit || !quote.submitToken || submitting" @click="submit">提交订单</button>
     </aside>
   </main>
 </template>
@@ -90,7 +90,7 @@ async function submit() {
     localStorage.setItem('yks-address', form.address)
     const order = await api('/mall/orders', {
       method: 'POST',
-      body: { fromCart, items, couponInstanceId: couponId.value, ...form }
+      body: { fromCart, items, couponInstanceId: couponId.value, submitToken: quote.value.submitToken, ...form }
     })
     router.replace('/orders/' + order.orderNo)
   } finally {
