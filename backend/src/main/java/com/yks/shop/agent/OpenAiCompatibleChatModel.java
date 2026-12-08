@@ -39,7 +39,7 @@ public class OpenAiCompatibleChatModel implements LlmTypes.ChatModel {
     @Override
     public LlmTypes.ChatTurn complete(List<LlmTypes.LlmMessage> messages, List<LlmTypes.ToolSpec> tools) {
         if (properties.getApiKey() == null || properties.getApiKey().isBlank()) {
-            throw new BizException("还没有配置大模型。请在 backend/.env 写入 AGENT_LLM_API_KEY，或在启动接口的同一个终端里 export。接口需要兼容 OpenAI 的 /chat/completions，并支持 tools。");
+            throw new BizException("还没有配置大模型。请在启动接口的进程里设置环境变量 AGENT_LLM_API_KEY。接口需要兼容 OpenAI 的 /chat/completions，并支持 tools。可选 AGENT_LLM_BASE_URL、AGENT_LLM_MODEL。");
         }
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("model", properties.getModel());

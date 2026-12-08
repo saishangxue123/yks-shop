@@ -157,15 +157,15 @@ scripts/dev.sh 同时启动上面三个进程
 
 页面上能看到的问答写在 `agent_chat_record`，刷新或重启接口后还在。模型用来接着对话的上下文只留在进程内存里，重启后它不再记得上一轮报价和最近的订单号。
 
-模型接口兼容 OpenAI 的 `/chat/completions`，并要支持 `tools`。把密钥写在 `backend/.env`，这个文件不进 git：
+模型接口兼容 OpenAI 的 `/chat/completions`，并要支持 `tools`。在启动接口的同一个终端里设置环境变量，再启动服务。`mvn spring-boot:run` 和 `scripts/dev.sh` 都会继承当前终端的环境：
 
 ```bash
-AGENT_LLM_API_KEY=你的密钥
-AGENT_LLM_BASE_URL=https://api.deepseek.com
-AGENT_LLM_MODEL=deepseek-flash
+export AGENT_LLM_API_KEY=你的密钥
+export AGENT_LLM_BASE_URL=https://api.deepseek.com
+export AGENT_LLM_MODEL=deepseek-flash
 ```
 
-没配密钥时，导购会说明如何配置，不会用关键词假装回答。
+`AGENT_LLM_BASE_URL` 不设时默认 `https://api.openai.com/v1`，`AGENT_LLM_MODEL` 不设时默认 `gpt-4o-mini`。没配 `AGENT_LLM_API_KEY` 时，导购会说明如何配置，不会用关键词假装回答。
 
 问在售商品时，导购调用列商品工具，并在回复下列出商品卡片。
 
