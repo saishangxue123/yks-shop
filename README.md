@@ -66,7 +66,7 @@ JAVA_HOME=/opt/homebrew/opt/openjdk mvn test
 
 ![商城首页](docs/images/mall-home.png)
 
-结算页。雾白马克杯 3 件，商品金额 207 元，使用满 199 减 30 后应付 177 元，运费为 0。
+结算页。雾白马克杯 3 件，收货地址是北京市海淀区演示路1号。商品金额 207 元，使用满 199 减 30 后应付 177 元，运费为 0。
 
 ![结算页](docs/images/mall-checkout.png)
 
