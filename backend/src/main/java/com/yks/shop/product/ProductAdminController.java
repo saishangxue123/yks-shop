@@ -24,11 +24,13 @@ public class ProductAdminController {
     private final CategoryService categories;
     private final ProductAdminService products;
     private final FreightService freight;
+    private final StockLogService stockLogs;
 
-    public ProductAdminController(CategoryService categories, ProductAdminService products, FreightService freight) {
+    public ProductAdminController(CategoryService categories, ProductAdminService products, FreightService freight, StockLogService stockLogs) {
         this.categories = categories;
         this.products = products;
         this.freight = freight;
+        this.stockLogs = stockLogs;
     }
 
     @GetMapping("/api/admin/categories")
@@ -107,6 +109,15 @@ public class ProductAdminController {
             @PathVariable String productId,
             @Valid @RequestBody StatusRequest request) {
         return ApiResult.ok(products.changeStatus(productId, request.status()));
+    }
+
+    @GetMapping("/api/admin/stock-logs")
+    public ApiResult<PageData<StockLogService.StockLogView>> stockLogs(
+            @RequestParam(required = false) String skuId,
+            @RequestParam(required = false) String bizNo,
+            @RequestParam(defaultValue = "1") int page,
+            @RequestParam(defaultValue = "10") int size) {
+        return ApiResult.ok(stockLogs.page(skuId, bizNo, page, size));
     }
 
     @GetMapping("/api/admin/skus")

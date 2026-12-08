@@ -32,6 +32,15 @@ public final class Labels {
         };
     }
 
+    public static String stockAction(String action) {
+        return switch (action) {
+            case "DEDUCT" -> "下单扣减";
+            case "RELEASE" -> "取消归还";
+            case "ADJUST" -> "运营调整";
+            default -> action;
+        };
+    }
+
     public static String orderStatus(String status) {
         return switch (status) {
             case "PENDING_PAY" -> "待支付";
@@ -63,6 +72,23 @@ public final class Labels {
             case "ENDED" -> "已结束";
             case "RUNNING" -> "进行中";
             default -> phase;
+        };
+    }
+
+    public static String promotion(String type) {
+        return switch (type == null ? "" : type) {
+            case "NEW_USER" -> "新人券";
+            case "CROWD" -> "人群灌券";
+            default -> "全网公开推广";
+        };
+    }
+
+    public static String issueTaskStatus(String status) {
+        return switch (status == null ? "" : status) {
+            case "ALL_SUCCESS" -> "全部成功";
+            case "PARTIAL" -> "部分成功";
+            case "ALL_FAILED" -> "全部失败";
+            default -> status;
         };
     }
 

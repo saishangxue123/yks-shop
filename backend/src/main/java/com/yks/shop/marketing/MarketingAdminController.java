@@ -24,10 +24,12 @@ public class MarketingAdminController {
 
     private final MarketingAdminService marketing;
     private final DashboardService dashboard;
+    private final CouponIssueTaskService issueTasks;
 
-    public MarketingAdminController(MarketingAdminService marketing, DashboardService dashboard) {
+    public MarketingAdminController(MarketingAdminService marketing, DashboardService dashboard, CouponIssueTaskService issueTasks) {
         this.marketing = marketing;
         this.dashboard = dashboard;
+        this.issueTasks = issueTasks;
     }
 
     @GetMapping("/api/admin/dashboard")
@@ -64,6 +66,29 @@ public class MarketingAdminController {
     @GetMapping("/api/admin/users")
     public ApiResult<List<MarketingAdminService.Buyer>> users() {
         return ApiResult.ok(marketing.buyers());
+    }
+
+    @GetMapping("/api/admin/coupon-issue-tasks")
+    public ApiResult<PageData<CouponIssueTaskService.TaskRow>> issueTasks(
+            @RequestParam(defaultValue = "1") int page,
+            @RequestParam(defaultValue = "10") int size) {
+        return ApiResult.ok(issueTasks.page(page, size));
+    }
+
+    @GetMapping("/api/admin/coupon-issue-tasks/{id}")
+    public ApiResult<CouponIssueTaskService.TaskDetail> issueTask(@PathVariable Long id) {
+        return ApiResult.ok(issueTasks.detail(id));
+    }
+
+    @PostMapping("/api/admin/coupon-issue-tasks")
+    public ApiResult<CouponIssueTaskService.TaskDetail> createIssueTask(
+            @Valid @RequestBody CouponIssueTaskService.TaskRequest request) {
+        return ApiResult.ok(issueTasks.create(request));
+    }
+
+    @PostMapping("/api/admin/coupon-issue-tasks/{id}/retry")
+    public ApiResult<CouponIssueTaskService.TaskDetail> retryIssueTask(@PathVariable Long id) {
+        return ApiResult.ok(issueTasks.retry(id));
     }
 
     @GetMapping("/api/admin/discounts")

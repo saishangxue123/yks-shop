@@ -18,7 +18,7 @@
         <b>领</b>
         <div>
           <strong>{{ item.name }}</strong>
-          <div>{{ item.description }}</div>
+          <div>{{ item.promotionText }} · {{ item.description }}</div>
           <button class="btn" @click="claim(item)">领取</button>
         </div>
       </article>

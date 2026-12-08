@@ -15,6 +15,7 @@ import com.yks.shop.pricing.SkuQty;
 import com.yks.shop.product.FreightService;
 import com.yks.shop.product.Sku;
 import com.yks.shop.product.SkuRepository;
+import com.yks.shop.product.StockLogService;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
@@ -39,6 +40,7 @@ public class OrderService {
     private final CouponService coupons;
     private final FreightService freight;
     private final SubmitTokenRepository submitTokens;
+    private final StockLogService stockLogs;
 
     public OrderService(OrderRepository orders,
                         OrderLineRepository lines,
@@ -48,7 +50,8 @@ public class OrderService {
                         PurchaseLimitService limits,
                         CouponService coupons,
                         FreightService freight,
-                        SubmitTokenRepository submitTokens) {
+                        SubmitTokenRepository submitTokens,
+                        StockLogService stockLogs) {
         this.orders = orders;
         this.lines = lines;
         this.carts = carts;
@@ -58,6 +61,7 @@ public class OrderService {
         this.coupons = coupons;
         this.freight = freight;
         this.submitTokens = submitTokens;
+        this.stockLogs = stockLogs;
     }
 
     public Quote preview(Long userId, boolean fromCart, List<SkuQty> items, Long couponInstanceId, String address) {
@@ -81,19 +85,19 @@ public class OrderService {
         List<SkuQty> resolved = resolve(userId, fromCart, items);
         Quote quote = pricing.quote(userId, resolved, couponInstanceId, true);
         applyFreight(quote, address);
+        String orderNo = Ids.orderNo();
         List<SkuQty> sorted = resolved.stream().sorted(Comparator.comparing(SkuQty::skuId)).toList();
         for (SkuQty item : sorted) {
             Sku sku = skus.lockBySkuId(item.skuId()).orElseThrow(() -> new BizException("规格已失效"));
             if (sku.isClosed() || sku.getStock() < item.quantity()) {
                 throw new BizException("库存不足");
             }
-            sku.setStock(sku.getStock() - item.quantity());
+            stockLogs.change(sku, -item.quantity(), StockLogService.DEDUCT, orderNo, "提交订单扣减");
         }
         quote.getLines().stream()
                 .filter(line -> line.getLimit() != null && line.getLimit().ruleId() != null)
                 .sorted(Comparator.comparing(line -> line.getLimit().ruleId()))
                 .forEach(line -> limits.occupy(userId, line.getLimit().ruleId(), line.getSkuId(), line.getQuantity()));
-        String orderNo = Ids.orderNo();
         if (quote.getCouponInstanceId() != null) {
             coupons.consume(quote.getCouponInstanceId(), userId, orderNo);
         }
@@ -176,7 +180,7 @@ public class OrderService {
                 .forEach(line -> {
                     Sku sku = skus.lockBySkuId(line.getSkuId()).orElse(null);
                     if (sku != null) {
-                        sku.setStock(sku.getStock() + line.getQuantity());
+                        stockLogs.change(sku, line.getQuantity(), StockLogService.RELEASE, orderNo, "取消订单归还");
                     }
                 });
         orderLines.stream()

@@ -255,6 +255,7 @@ public class DemoDataSeeder implements ApplicationRunner {
         template.setIssuedCount(issued);
         template.setPerUserLimit(1);
         template.setStatus("ENABLED");
+        template.setPromotionType("PUBLIC");
         return templates.save(template);
     }
 

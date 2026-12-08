@@ -26,6 +26,11 @@
             <div class="id-sub">{{ row.description }}</div>
           </template>
         </el-table-column>
+        <el-table-column label="推广方式" width="130">
+          <template #default="{ row }">
+            <el-tag effect="plain">{{ row.promotionText }}</el-tag>
+          </template>
+        </el-table-column>
         <el-table-column label="类型" width="90">
           <template #default="{ row }">{{ row.couponType === 'AMOUNT' ? '满减' : '折扣' }}</template>
         </el-table-column>
@@ -51,7 +56,7 @@
         </el-table-column>
         <el-table-column label="操作" width="160" fixed="right">
           <template #default="{ row }">
-            <el-button link type="primary" @click="issue(row)">发放</el-button>
+            <el-button v-if="row.promotionType === 'CROWD'" link type="primary" @click="goIssue(row)">发券</el-button>
             <el-button v-if="row.status === 'ENABLED'" link type="danger" @click="toggle(row, 'DISABLED')">停用</el-button>
             <el-button v-else link type="primary" @click="toggle(row, 'ENABLED')">启用</el-button>
           </template>
@@ -59,10 +64,18 @@
       </el-table>
     </div>
 
-    <el-dialog v-model="visible" title="新建优惠券" width="680px">
+    <el-dialog v-model="visible" title="新建优惠券" width="860px">
       <el-form label-width="100px">
-        <div class="section-title">基本信息</div>
-        <el-form-item label="名称"><el-input v-model="form.name" /></el-form-item>
+        <div class="section-title">基础规则</div>
+        <el-form-item label="推广方式">
+          <div class="promote-cards">
+            <button v-for="item in promotions" :key="item.value" type="button" class="promote-card" :class="{ active: form.promotionType === item.value }" @click="form.promotionType = item.value">
+              <strong>{{ item.label }}</strong>
+              <p>{{ item.desc }}</p>
+            </button>
+          </div>
+        </el-form-item>
+        <el-form-item label="名称"><el-input v-model="form.name" maxlength="64" /></el-form-item>
         <el-form-item label="类型">
           <el-radio-group v-model="form.couponType">
             <el-radio value="AMOUNT">满减</el-radio>
@@ -96,22 +109,21 @@
         <el-button type="primary" @click="save">保存</el-button>
       </template>
     </el-dialog>
-    <el-dialog v-model="issueVisible" title="发放给买家" width="420px">
-      <el-select v-model="userId" style="width: 100%">
-        <el-option v-for="user in buyers" :key="user.id" :label="user.nickname + ' / ' + user.username" :value="user.id" />
-      </el-select>
-      <template #footer>
-        <el-button @click="issueVisible = false">取消</el-button>
-        <el-button type="primary" @click="doIssue">发放</el-button>
-      </template>
-    </el-dialog>
   </div>
 </template>
 
 <script setup>
 import { computed, onMounted, reactive, ref } from 'vue'
+import { useRouter } from 'vue-router'
 import { ElMessageBox } from 'element-plus'
 import http, { shiftDays } from '../api'
+
+const router = useRouter()
+const promotions = [
+  { value: 'PUBLIC', label: '全网公开推广', desc: '所有用户可领取' },
+  { value: 'NEW_USER', label: '新人券', desc: '注册时长不大于30天的用户（注册时长=当天时间-注册时间）' },
+  { value: 'CROWD', label: '人群灌券', desc: '运营指定用户，通过「发券管理」定向发放到用户账户' }
+]
 
 const phases = [
   { label: '全部', value: '' },
@@ -124,11 +136,7 @@ const keyword = ref('')
 const phase = ref('')
 const list = ref([])
 const products = ref([])
-const buyers = ref([])
 const visible = ref(false)
-const issueVisible = ref(false)
-const userId = ref(null)
-const currentId = ref(null)
 const form = reactive(blank())
 const shown = computed(() => list.value.filter((item) => !phase.value || item.phase === phase.value))
 
@@ -143,7 +151,8 @@ function blank() {
     scopeProductIds: [],
     range: [shiftDays(0), shiftDays(30)],
     totalStock: 100,
-    perUserLimit: 1
+    perUserLimit: 1,
+    promotionType: 'PUBLIC'
   }
 }
 function countOf(value) {
@@ -172,16 +181,8 @@ async function toggle(row, status) {
   await http.post('/admin/coupons/' + row.id + '/status', { status })
   load()
 }
-async function issue(row) {
-  currentId.value = row.id
-  buyers.value = await http.get('/admin/users')
-  userId.value = buyers.value[0]?.id || null
-  issueVisible.value = true
-}
-async function doIssue() {
-  await http.post('/admin/coupons/' + currentId.value + '/issue', { userId: userId.value })
-  issueVisible.value = false
-  load()
+function goIssue(row) {
+  router.push({ path: '/coupon-issue', query: { templateId: row.id } })
 }
 onMounted(load)
 </script>

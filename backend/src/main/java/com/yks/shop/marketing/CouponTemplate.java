@@ -55,4 +55,15 @@ public class CouponTemplate extends BaseEntity {
     /** ENABLED / DISABLED */
     @Column(nullable = false, length = 16)
     private String status;
+
+    /**
+     * 推广方式。PUBLIC 全网公开推广，NEW_USER 新人券，CROWD 人群灌券。
+     * 旧数据为空时按全网公开推广处理。
+     */
+    @Column(length = 16)
+    private String promotionType;
+
+    public String promotionTypeValue() {
+        return promotionType == null || promotionType.isBlank() ? "PUBLIC" : promotionType;
+    }
 }

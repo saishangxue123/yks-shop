@@ -90,6 +90,10 @@ public class MarketingAdminService {
         if ("PERCENT".equals(request.couponType()) && (request.discountRate() == null || request.discountRate() < 1 || request.discountRate() > 99)) {
             throw new BizException("折扣需在 1 到 99 之间");
         }
+        String promotion = request.promotionType();
+        if (!"PUBLIC".equals(promotion) && !"NEW_USER".equals(promotion) && !"CROWD".equals(promotion)) {
+            throw new BizException("推广方式不正确");
+        }
         CouponTemplate template = new CouponTemplate();
         template.setName(request.name().trim());
         template.setCouponType(request.couponType());
@@ -104,6 +108,7 @@ public class MarketingAdminService {
         template.setIssuedCount(0);
         template.setPerUserLimit(request.perUserLimit());
         template.setStatus("ENABLED");
+        template.setPromotionType(promotion);
         templates.save(template);
         return toCoupon(template, Times.now());
     }
@@ -335,7 +340,9 @@ public class MarketingAdminService {
                 template.getPerUserLimit(),
                 template.getStatus(),
                 phase,
-                Labels.discountPhaseText(phase)
+                Labels.discountPhaseText(phase),
+                template.promotionTypeValue(),
+                Labels.promotion(template.promotionTypeValue())
         );
     }
 
@@ -363,7 +370,8 @@ public class MarketingAdminService {
             @NotBlank String startTime,
             @NotBlank String endTime,
             @NotNull @Min(value = 1, message = "发放数量至少 1") Integer totalStock,
-            @NotNull @Min(value = 1, message = "每人限领至少 1") Integer perUserLimit
+            @NotNull @Min(value = 1, message = "每人限领至少 1") Integer perUserLimit,
+            @NotBlank(message = "请选择推广方式") String promotionType
     ) {
     }
 
@@ -384,7 +392,9 @@ public class MarketingAdminService {
             int perUserLimit,
             String status,
             String phase,
-            String phaseText
+            String phaseText,
+            String promotionType,
+            String promotionText
     ) {
     }
 

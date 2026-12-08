@@ -1,5 +1,7 @@
 package com.yks.shop.marketing;
 
+import com.yks.shop.auth.ShopUser;
+import com.yks.shop.auth.ShopUserRepository;
 import com.yks.shop.common.Labels;
 import com.yks.shop.common.Money;
 import com.yks.shop.common.Times;
@@ -18,12 +20,16 @@ import java.util.List;
 @Service
 public class CouponService {
 
+    public static final int NEW_USER_DAYS = 30;
+
     private final CouponTemplateRepository templates;
     private final CouponInstanceRepository instances;
+    private final ShopUserRepository users;
 
-    public CouponService(CouponTemplateRepository templates, CouponInstanceRepository instances) {
+    public CouponService(CouponTemplateRepository templates, CouponInstanceRepository instances, ShopUserRepository users) {
         this.templates = templates;
         this.instances = instances;
+        this.users = users;
     }
 
     public List<CouponChoice> evaluate(Long userId, List<QuoteLine> lines) {
@@ -91,23 +97,59 @@ public class CouponService {
 
     @Transactional
     public void claim(Long userId, Long templateId) {
-        issue(templateId, userId);
+        GrantResult result = tryGrant(templateId, userId, true);
+        if (!result.ok()) {
+            throw new BizException(result.reason());
+        }
     }
 
     @Transactional
     public void issue(Long templateId, Long userId) {
-        CouponTemplate template = templates.lockById(templateId)
-                .orElseThrow(() -> new BizException("优惠券不存在"));
+        GrantResult result = tryGrant(templateId, userId, false);
+        if (!result.ok()) {
+            throw new BizException(result.reason());
+        }
+    }
+
+    /**
+     * 发放一张券。成功时写入实例并扣库存；失败只返回原因，不改数据。
+     * selfClaim 为 true 时是商城领取，人群灌券会被拒绝。
+     */
+    @Transactional
+    public GrantResult tryGrant(Long templateId, Long userId, boolean selfClaim) {
+        CouponTemplate template = templates.lockById(templateId).orElse(null);
+        if (template == null) {
+            return GrantResult.fail("优惠券不存在");
+        }
+        String promotion = template.promotionTypeValue();
+        if (selfClaim && "CROWD".equals(promotion)) {
+            return GrantResult.fail("该券由发券管理定向发放");
+        }
+        if (!selfClaim && !"CROWD".equals(promotion)) {
+            return GrantResult.fail("只有人群灌券可以通过发券管理发放");
+        }
         String now = Times.now();
         if (!"RUNNING".equals(Labels.couponPhase(template.getStatus(), template.getStartTime(), template.getEndTime(), now))) {
-            throw new BizException("优惠券不在发放时间");
+            return GrantResult.fail("优惠券不在发放时间");
         }
-        if (template.getIssuedCount() >= template.getTotalStock()) {
-            throw new BizException("优惠券已领完");
+        ShopUser user = users.findById(userId).filter(item -> "USER".equals(item.getRole())).orElse(null);
+        if (user == null) {
+            return GrantResult.fail("买家不存在");
+        }
+        if ("NEW_USER".equals(promotion)) {
+            if (!isNewUser(user)) {
+                return GrantResult.fail("注册超过 " + NEW_USER_DAYS + " 天，不能领取新人券");
+            }
+            if (hasNewUserCoupon(userId)) {
+                return GrantResult.fail("已经领取过新人券");
+            }
         }
         long owned = instances.countByTemplateIdAndUserId(templateId, userId);
         if (owned >= template.getPerUserLimit()) {
-            throw new BizException("已达到每人限领数量");
+            return GrantResult.fail("已达到每人限领数量");
+        }
+        if (template.getIssuedCount() >= template.getTotalStock()) {
+            return GrantResult.fail("优惠券已领完");
         }
         template.setIssuedCount(template.getIssuedCount() + 1);
         CouponInstance instance = new CouponInstance();
@@ -115,6 +157,30 @@ public class CouponService {
         instance.setUserId(userId);
         instance.setStatus("UNUSED");
         instances.save(instance);
+        return new GrantResult(true, null, instance.getId());
+    }
+
+    public boolean isNewUser(ShopUser user) {
+        if (user == null || user.getCreatedAt() == null) {
+            return false;
+        }
+        return !user.getCreatedAt().plusDays(NEW_USER_DAYS).isBefore(Times.nowDateTime());
+    }
+
+    public boolean hasNewUserCoupon(Long userId) {
+        for (CouponInstance instance : instances.findByUserIdOrderByIdDesc(userId)) {
+            CouponTemplate template = templates.findById(instance.getTemplateId()).orElse(null);
+            if (template != null && "NEW_USER".equals(template.promotionTypeValue())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    public record GrantResult(boolean ok, String reason, Long instanceId) {
+        static GrantResult fail(String reason) {
+            return new GrantResult(false, reason, null);
+        }
     }
 
     @Transactional

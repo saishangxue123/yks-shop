@@ -36,19 +36,22 @@ public class ProductAdminService {
     private final ProductAttributeRepository productAttributes;
     private final FreightTemplateRepository freightTemplates;
     private final SpecCodec specs;
+    private final StockLogService stockLogs;
 
     public ProductAdminService(ProductRepository products,
                                SkuRepository skus,
                                CategoryService categoryService,
                                ProductAttributeRepository productAttributes,
                                FreightTemplateRepository freightTemplates,
-                               SpecCodec specs) {
+                               SpecCodec specs,
+                               StockLogService stockLogs) {
         this.products = products;
         this.skus = skus;
         this.categoryService = categoryService;
         this.productAttributes = productAttributes;
         this.freightTemplates = freightTemplates;
         this.specs = specs;
+        this.stockLogs = stockLogs;
     }
 
     public PageData<ProductRow> page(String keyword, Integer status, int page, int size) {
@@ -226,7 +229,7 @@ public class ProductAdminService {
                 } else {
                     sku.setClosed(false);
                     sku.setPrice(Money.scale(input.price()));
-                    sku.setStock(input.stock());
+                    stockLogs.setStock(sku, input.stock(), productId, "运营修改库存");
                     sku.setSpecJson(specs.write(input.specValues()));
                     kept.add(sku.getSkuId());
                 }

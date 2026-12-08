@@ -46,9 +46,12 @@
             <span v-else class="id-sub">未配置</span>
           </template>
         </el-table-column>
-        <el-table-column label="规格 / 库存" min-width="180">
+        <el-table-column label="规格 / 库存" min-width="220">
           <template #default="{ row }">
-            <div v-for="sku in row.skus" :key="sku.skuId" class="id-sub">{{ sku.spec }} · {{ sku.stock }}</div>
+            <div v-for="sku in row.skus" :key="sku.skuId" class="sku-stock">
+              <span class="id-sub">{{ sku.spec }} · {{ sku.stock }}</span>
+              <el-button link type="primary" @click="openStock(sku.skuId)">明细</el-button>
+            </div>
           </template>
         </el-table-column>
         <el-table-column label="操作" width="160" fixed="right">
@@ -146,7 +149,10 @@
 
 <script setup>
 import { computed, onMounted, reactive, ref } from 'vue'
+import { useRouter } from 'vue-router'
 import http, { money } from '../api'
+
+const router = useRouter()
 
 const cascaderProps = { value: 'id', label: 'name', children: 'children', emitPath: false }
 const list = ref([])
@@ -215,6 +221,9 @@ function reset() {
   query.keyword = ''
   query.page = 1
   load()
+}
+function openStock(skuId) {
+  router.push({ path: '/stock-log', query: { skuId } })
 }
 async function onCategory(id) {
   if (!id) {
