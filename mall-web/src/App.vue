@@ -4,6 +4,7 @@
       <router-link class="brand" to="/"><span>集</span> YKS 市集</router-link>
       <nav>
         <router-link to="/">首页</router-link>
+        <router-link to="/agent">导购</router-link>
         <router-link to="/cart">购物车</router-link>
         <router-link to="/orders">订单</router-link>
         <router-link to="/coupons">优惠券</router-link>

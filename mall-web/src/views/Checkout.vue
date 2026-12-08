@@ -65,10 +65,17 @@ const couponId = ref(null)
 const submitting = ref(false)
 const fromCart = !route.query.skuId
 const items = fromCart ? [] : [{ skuId: route.query.skuId, quantity: Number(route.query.qty || 1) }]
+function savedAddress() {
+  const saved = localStorage.getItem('yks-address')
+  if (!saved || saved === '杭州市西湖区演示路 1 号') {
+    return '北京市海淀区演示路 1 号'
+  }
+  return saved
+}
 const form = reactive({
   receiverName: localStorage.getItem('yks-name') || '演示买家',
   receiverPhone: localStorage.getItem('yks-phone') || '13800000000',
-  address: localStorage.getItem('yks-address') || '杭州市西湖区演示路 1 号',
+  address: savedAddress(),
   remark: ''
 })
 

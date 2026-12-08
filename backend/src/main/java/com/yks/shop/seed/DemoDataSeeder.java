@@ -157,7 +157,7 @@ public class DemoDataSeeder implements ApplicationRunner {
         order.setPayAmount(money("128"));
         order.setReceiverName("演示买家");
         order.setReceiverPhone("13800000000");
-        order.setAddress("杭州市西湖区演示路 1 号");
+        order.setAddress("北京市海淀区演示路 1 号");
         order.setRemark("演示订单");
         order.setPaidAt(Times.nowDateTime());
         orders.save(order);

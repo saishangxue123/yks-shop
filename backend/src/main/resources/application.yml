@@ -24,6 +24,8 @@ spring:
   jackson:
     time-zone: Asia/Shanghai
 
-logging:
-  level:
-    root: info
+agent:
+  llm:
+    base-url: ${AGENT_LLM_BASE_URL:https://api.openai.com/v1}
+    api-key: ${AGENT_LLM_API_KEY:}
+    model: ${AGENT_LLM_MODEL:gpt-4o-mini}

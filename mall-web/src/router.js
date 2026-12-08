@@ -6,6 +6,7 @@ import Checkout from './views/Checkout.vue'
 import Orders from './views/Orders.vue'
 import OrderDetail from './views/OrderDetail.vue'
 import Coupons from './views/Coupons.vue'
+import Agent from './views/Agent.vue'
 import Login from './views/Login.vue'
 
 const router = createRouter({
@@ -18,6 +19,7 @@ const router = createRouter({
     { path: '/orders', component: Orders, meta: { auth: true } },
     { path: '/orders/:orderNo', component: OrderDetail, meta: { auth: true } },
     { path: '/coupons', component: Coupons, meta: { auth: true } },
+    { path: '/agent', component: Agent, meta: { auth: true } },
     { path: '/login', component: Login }
   ]
 })

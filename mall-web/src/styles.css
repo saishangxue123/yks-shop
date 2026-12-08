@@ -119,6 +119,47 @@ input:not([type="radio"]):not([type="checkbox"]), textarea {
 .ticket div { padding: 12px; }
 .login { width: min(420px, calc(100% - 32px)); margin: 10vh auto; }
 .toast { position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%); background: #221c18; color: #fff; padding: 10px 16px; border-radius: 999px; }
+.page.agent {
+  width: min(860px, calc(100% - 40px));
+  height: calc(100vh - 96px);
+  margin: 12px auto 16px;
+  display: flex;
+  flex-direction: column;
+}
+.agent .hero { margin-bottom: 8px; }
+.agent .hero h1 { font-size: 28px; margin-bottom: 4px; }
+.agent .hero p { margin: 0; }
+.agent .log {
+  flex: 1;
+  overflow: auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.agent .composer { margin-top: 12px; }
+.bubble { max-width: 78%; padding: 12px 14px; border-radius: 16px; line-height: 1.65; white-space: pre-wrap; }
+.bubble.user { align-self: flex-end; margin-left: auto; background: #9c3b2e; color: #fff; }
+.bubble.bot { align-self: flex-start; margin-right: auto; background: #fffdf8; border: 1px solid #e6dfd4; }
+.bubble p { margin: 0; }
+.steps, .prompts, .agent-cards, .agent-order-list { display: flex; gap: 8px; flex-wrap: wrap; }
+.steps { margin-top: 8px; }
+.step { font-size: 12px; color: #6f655d; background: #f3efe7; border-radius: 999px; padding: 2px 8px; }
+.agent-cards, .agent-order, .agent-order-list, .traces { margin-top: 10px; }
+.agent-card, .agent-order, .agent-order-list a {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  padding: 8px;
+  border: 1px solid #e6dfd4;
+  border-radius: 12px;
+  background: #fff;
+}
+.agent-order { justify-content: space-between; }
+.traces { margin: 10px 0 0; padding-left: 18px; color: #6f655d; }
+.agent-form { display: flex; gap: 8px; margin-top: 8px; }
+.agent-form input { border-radius: 999px; flex: 1; width: auto; }
+.prompts { margin-top: 0; }
 
 @media (max-width: 900px) {
   .grid, .detail, .checkout, .coupon-grid { grid-template-columns: 1fr; }

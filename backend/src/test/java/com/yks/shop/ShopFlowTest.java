@@ -1,5 +1,9 @@
 package com.yks.shop;
 
+import com.yks.shop.agent.AgentReply;
+import com.yks.shop.agent.LlmTypes;
+import com.yks.shop.agent.ShopAgentService;
+import com.yks.shop.agent.ShopAgentTools;
 import com.yks.shop.auth.ShopUser;
 import com.yks.shop.auth.ShopUserRepository;
 import com.yks.shop.common.Times;
@@ -59,6 +63,8 @@ class ShopFlowTest {
     private MallCouponService mallCoupons;
     @Autowired
     private CouponIssueTaskService issueTasks;
+    @Autowired
+    private ShopAgentTools agentTools;
 
     @Test
     void discountCouponLimitAndTimedSale() {
@@ -82,7 +88,7 @@ class ShopFlowTest {
 
         String submitToken = token(demo.getId());
         OrderService.OrderView created = orders.create(demo.getId(), submitToken, false, List.of(new SkuQty("S1001", 3)), couponId,
-                "演示买家", "13800000000", "杭州市西湖区演示路 1 号", "");
+                "演示买家", "13800000000", "北京市海淀区演示路 1 号", "");
         assertEquals("PENDING_PAY", created.status());
         assertEquals(37, skus.findBySkuId("S1001").orElseThrow().getStock());
         assertEquals("USED", coupons.findById(couponId).orElseThrow().getStatus());
@@ -94,7 +100,7 @@ class ShopFlowTest {
         assertEquals("DEDUCT", deducts.get(0).getOrderAction());
 
         OrderService.OrderView repeated = orders.create(demo.getId(), submitToken, false, List.of(new SkuQty("S1001", 3)), couponId,
-                "演示买家", "13800000000", "杭州市西湖区演示路 1 号", "");
+                "演示买家", "13800000000", "北京市海淀区演示路 1 号", "");
         assertEquals(created.orderNo(), repeated.orderNo());
         assertEquals(37, skus.findBySkuId("S1001").orElseThrow().getStock());
         assertEquals(1, stockLogs.findByBizNoAndSkuIdOrderByIdAsc(created.orderNo(), "S1001").size());
@@ -111,16 +117,16 @@ class ShopFlowTest {
 
         BizException pending = assertThrows(BizException.class, () -> orders.create(
                 demo.getId(), token(demo.getId()), false, List.of(new SkuQty("S1005", 1)), null,
-                "演示买家", "13800000000", "杭州市西湖区演示路 1 号", ""));
+                "演示买家", "13800000000", "北京市海淀区演示路 1 号", ""));
         assertTrue(pending.getMessage().contains("未到开售时间"));
 
         BizException overLimit = assertThrows(BizException.class, () -> orders.create(
                 demo.getId(), token(demo.getId()), false, List.of(new SkuQty("S1004", 3)), null,
-                "演示买家", "13800000000", "杭州市西湖区演示路 1 号", ""));
+                "演示买家", "13800000000", "北京市海淀区演示路 1 号", ""));
         assertTrue(overLimit.getMessage().contains("超出限购"));
 
         OrderService.OrderView limited = orders.create(demo.getId(), token(demo.getId()), false, List.of(new SkuQty("S1004", 2)), null,
-                "演示买家", "13800000000", "杭州市西湖区演示路 1 号", "");
+                "演示买家", "13800000000", "北京市海淀区演示路 1 号", "");
         orders.pay(demo.getId(), limited.orderNo());
         PurchaseLimitLedger ledger = ledgers.findAll().stream()
                 .filter(item -> demo.getId().equals(item.getUserId()) && "S1004".equals(item.getSkuId()))
@@ -131,7 +137,7 @@ class ShopFlowTest {
 
         BizException again = assertThrows(BizException.class, () -> orders.create(
                 demo.getId(), token(demo.getId()), false, List.of(new SkuQty("S1004", 1)), null,
-                "演示买家", "13800000000", "杭州市西湖区演示路 1 号", ""));
+                "演示买家", "13800000000", "北京市海淀区演示路 1 号", ""));
         assertTrue(again.getMessage().contains("超出限购"));
     }
 
@@ -180,6 +186,89 @@ class ShopFlowTest {
         assertTrue(limited.items().get(0).failReason().contains("限领"));
     }
 
+    @Test
+    void shopAgentLoopUsesModelToolCalls() {
+        ShopUser demo = users.findByUsername("demo").orElseThrow();
+        ScriptedModel model = new ScriptedModel();
+        ShopAgentService local = new ShopAgentService(new com.yks.shop.agent.AgentMemory(), agentTools, model, null, null);
+
+        model.tool("list_products", "{}");
+        model.text("在售里有雾白陶瓷马克杯。");
+        AgentReply listed = local.chat(demo.getId(), "有什么商品");
+        assertEquals("在售里有雾白陶瓷马克杯。", listed.reply());
+        assertTrue(listed.products().stream().anyMatch(item -> "P1001".equals(item.productId())));
+        assertEquals("list_products", listed.steps().get(0).tool());
+
+        model.tool("search_products", "{\"keyword\":\"墨蓝马克杯\"}");
+        model.tool("preview_order", "{\"skuId\":\"S1002\",\"quantity\":1}");
+        model.text("墨蓝马克杯应付 89.00，确认后我再下单。");
+        AgentReply quote = local.chat(demo.getId(), "买1个墨蓝马克杯");
+        assertEquals("墨蓝马克杯应付 89.00，确认后我再下单。", quote.reply());
+        assertEquals(List.of("search_products", "preview_order"), quote.steps().stream().map(AgentReply.Step::tool).toList());
+        assertEquals(12, skus.findBySkuId("S1002").orElseThrow().getStock());
+        assertTrue(model.lastToolObservation().contains("89.00"));
+        assertTrue(model.lastToolObservation().contains("墨蓝"));
+
+        model.tool("create_order", "{}");
+        model.text("订单已提交。");
+        AgentReply created = local.chat(demo.getId(), "确认下单");
+        assertEquals("PENDING_PAY", created.order().status());
+        assertEquals(11, skus.findBySkuId("S1002").orElseThrow().getStock());
+
+        model.tool("create_order", "{}");
+        model.text("还没有待确认的报价。");
+        AgentReply repeated = local.chat(demo.getId(), "再下一单");
+        assertTrue(model.lastToolObservation().contains("还没有待确认的报价"));
+        assertEquals(11, skus.findBySkuId("S1002").orElseThrow().getStock());
+
+        model.tool("pay_order", "{}");
+        model.text("已支付。");
+        AgentReply paid = local.chat(demo.getId(), "支付");
+        assertEquals("PAID", paid.order().status());
+        assertEquals(created.order().orderNo(), paid.order().orderNo());
+
+        model.tool("list_orders", "{}");
+        model.text("这是最近的订单。");
+        AgentReply mine = local.chat(demo.getId(), "我的订单");
+        assertTrue(mine.orders().stream().anyMatch(item -> created.order().orderNo().equals(item.orderNo())));
+
+        model.tool("order_detail", "{\"orderNo\":\"" + created.order().orderNo() + "\"}");
+        model.text("这笔是墨蓝马克杯。");
+        AgentReply detail = local.chat(demo.getId(), "看看这笔");
+        assertEquals(created.order().orderNo(), detail.order().orderNo());
+
+        model.tool("order_logistics", "{}");
+        model.text("还在拣货。");
+        AgentReply logistics = local.chat(demo.getId(), "物流呢");
+        assertTrue(logistics.logistics().traces().get(1).text().contains("仓库"));
+        assertTrue(logistics.logistics().traces().size() >= 2);
+
+        model.tool("search_products", "{\"keyword\":\"墨蓝马克杯\"}");
+        model.tool("preview_order", "{\"skuId\":\"S1002\",\"quantity\":1}");
+        model.text("可以再买一件。");
+        local.chat(demo.getId(), "再买一个墨蓝");
+        model.tool("create_order", "{}");
+        model.text("第二笔已提交。");
+        AgentReply second = local.chat(demo.getId(), "确认下单");
+        model.tool("cancel_order", "{\"orderNo\":\"" + second.order().orderNo() + "\"}");
+        model.text("已取消。");
+        AgentReply cancelled = local.chat(demo.getId(), "取消它");
+        assertEquals("CANCELLED", cancelled.order().status());
+        assertEquals(11, skus.findBySkuId("S1002").orElseThrow().getStock());
+
+        orders.ship(created.order().orderNo());
+        model.tool("confirm_receipt", "{\"orderNo\":\"" + created.order().orderNo() + "\"}");
+        model.text("已确认收货。");
+        AgentReply received = local.chat(demo.getId(), "确认收货");
+        assertEquals("COMPLETED", received.order().status());
+
+        model.tool("order_logistics", "{\"orderNo\":\"" + created.order().orderNo() + "\"}");
+        model.text("已签收。");
+        AgentReply signed = local.chat(demo.getId(), "运单呢");
+        assertEquals("已确认收货", signed.logistics().traces().get(signed.logistics().traces().size() - 1).text());
+        assertTrue(signed.logistics().trackingNo().startsWith("YT"));
+    }
+
     private CouponTemplate template(String promotion) {
         return templates.findAll().stream()
                 .filter(item -> promotion.equals(item.promotionTypeValue()))
@@ -188,6 +277,41 @@ class ShopFlowTest {
     }
 
     private String token(Long userId) {
-        return orders.preview(userId, false, List.of(new SkuQty("S1002", 1)), null, "杭州市西湖区演示路 1 号").getSubmitToken();
+        return orders.preview(userId, false, List.of(new SkuQty("S1002", 1)), null, "北京市海淀区演示路 1 号").getSubmitToken();
+    }
+
+    private static final class ScriptedModel implements LlmTypes.ChatModel {
+        private final java.util.ArrayDeque<java.util.function.Function<java.util.List<LlmTypes.LlmMessage>, LlmTypes.ChatTurn>> steps = new java.util.ArrayDeque<>();
+        private int sequence;
+        private String lastToolObservation = "";
+
+        void tool(String name, String arguments) {
+            String id = "call-" + (++sequence);
+            steps.add(messages -> LlmTypes.ChatTurn.tools(java.util.List.of(new LlmTypes.ToolUse(id, name, arguments))));
+        }
+
+        void text(String content) {
+            steps.add(messages -> {
+                for (int i = messages.size() - 1; i >= 0; i--) {
+                    if ("tool".equals(messages.get(i).role())) {
+                        lastToolObservation = messages.get(i).content();
+                        break;
+                    }
+                }
+                return LlmTypes.ChatTurn.text(content);
+            });
+        }
+
+        String lastToolObservation() {
+            return lastToolObservation;
+        }
+
+        @Override
+        public LlmTypes.ChatTurn complete(java.util.List<LlmTypes.LlmMessage> messages, java.util.List<LlmTypes.ToolSpec> tools) {
+            if (steps.isEmpty()) {
+                throw new IllegalStateException("模型脚本已经用完");
+            }
+            return steps.remove().apply(messages);
+        }
     }
 }

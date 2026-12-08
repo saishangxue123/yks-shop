@@ -18,3 +18,5 @@ dist/
 data/
 .idea/
 .DS_Store
+.env
+backend/.env
