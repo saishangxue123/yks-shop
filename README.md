@@ -62,7 +62,7 @@ JAVA_HOME=/opt/homebrew/opt/openjdk mvn test
 
 ## 界面
 
-商城首页。直降价、限时开售和限购会标在商品卡片上。
+商城首页。顶部导航有导购。直降价、限时开售和限购会标在商品卡片上。
 
 ![商城首页](docs/images/mall-home.png)
 
