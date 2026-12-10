@@ -48,7 +48,7 @@
 
 <script setup>
 import { useRoute, useRouter } from 'vue-router'
-import http from '../api'
+import http, { clearAdminSession } from '../api'
 
 const route = useRoute()
 const router = useRouter()
@@ -56,8 +56,7 @@ const user = JSON.parse(localStorage.getItem('yks-admin-user') || 'null')
 
 async function logout() {
   await http.post('/auth/logout').catch(() => {})
-  localStorage.removeItem('yks-admin-token')
-  localStorage.removeItem('yks-admin-user')
+  clearAdminSession()
   router.push('/login')
 }
 </script>

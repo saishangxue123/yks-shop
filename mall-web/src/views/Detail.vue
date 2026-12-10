@@ -40,7 +40,7 @@
 <script setup>
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { api, money, remainText, toast } from '../api'
+import { api, mallLoggedIn, money, remainText, toast } from '../api'
 
 const route = useRoute()
 const router = useRouter()
@@ -72,7 +72,7 @@ async function load() {
   skuId.value = product.value.skus.find((item) => item.canBuy)?.skuId || product.value.skus[0]?.skuId
 }
 async function add() {
-  if (!localStorage.getItem('yks-mall-token')) {
+  if (!mallLoggedIn()) {
     router.push('/login?redirect=' + encodeURIComponent(route.fullPath))
     return
   }
@@ -80,7 +80,7 @@ async function add() {
   toast('已加入购物车')
 }
 function buy() {
-  if (!localStorage.getItem('yks-mall-token')) {
+  if (!mallLoggedIn()) {
     router.push('/login?redirect=' + encodeURIComponent(route.fullPath))
     return
   }

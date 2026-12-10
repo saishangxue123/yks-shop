@@ -118,6 +118,11 @@ input:not([type="radio"]):not([type="checkbox"]), textarea {
 .ticket b { width: 92px; display: grid; place-items: center; background: #9c3b2e; color: #fff; }
 .ticket div { padding: 12px; }
 .login { width: min(420px, calc(100% - 32px)); margin: 10vh auto; }
+.login h1 { font-family: "Songti SC", Palatino, serif; font-weight: 500; }
+.login .choices { margin-top: 8px; }
+.sms-row { display: flex; gap: 8px; align-items: center; }
+.sms-row input { flex: 1; width: auto; }
+.sms-row .ghost { white-space: nowrap; }
 .toast { position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%); background: #221c18; color: #fff; padding: 10px 16px; border-radius: 999px; }
 .page.agent {
   width: min(860px, calc(100% - 40px));

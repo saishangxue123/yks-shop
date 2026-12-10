@@ -24,7 +24,7 @@
 import { reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
-import http from '../api'
+import http, { saveAdminSession } from '../api'
 
 const router = useRouter()
 const loading = ref(false)
@@ -34,8 +34,7 @@ async function submit() {
   loading.value = true
   try {
     const data = await http.post('/auth/login', { ...form, portal: 'admin' })
-    localStorage.setItem('yks-admin-token', data.token)
-    localStorage.setItem('yks-admin-user', JSON.stringify(data.user))
+    saveAdminSession(data)
     router.push('/dashboard')
   } catch (error) {
     if (error.message) ElMessage.error(error.message)

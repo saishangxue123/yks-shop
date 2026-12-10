@@ -8,5 +8,7 @@ public interface ShopUserRepository extends JpaRepository<ShopUser, Long> {
 
     Optional<ShopUser> findByUsername(String username);
 
+    Optional<ShopUser> findByPhone(String phone);
+
     java.util.List<ShopUser> findByRoleOrderByIdAsc(String role);
 }

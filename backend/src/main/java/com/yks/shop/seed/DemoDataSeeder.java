@@ -22,6 +22,7 @@ import com.yks.shop.product.Sku;
 import com.yks.shop.product.SkuRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.core.annotation.Order;
@@ -46,6 +47,7 @@ public class DemoDataSeeder implements ApplicationRunner {
     private final OrderRepository orders;
     private final OrderLineRepository lines;
     private final CatalogInstaller installer;
+    private final PasswordEncoder passwordEncoder;
 
     public DemoDataSeeder(ShopUserRepository users,
                           ProductRepository products,
@@ -56,7 +58,8 @@ public class DemoDataSeeder implements ApplicationRunner {
                           PurchaseLimitRuleRepository limits,
                           OrderRepository orders,
                           OrderLineRepository lines,
-                          CatalogInstaller installer) {
+                          CatalogInstaller installer,
+                          PasswordEncoder passwordEncoder) {
         this.users = users;
         this.products = products;
         this.skus = skus;
@@ -67,6 +70,7 @@ public class DemoDataSeeder implements ApplicationRunner {
         this.orders = orders;
         this.lines = lines;
         this.installer = installer;
+        this.passwordEncoder = passwordEncoder;
     }
 
     @Override
@@ -76,9 +80,9 @@ public class DemoDataSeeder implements ApplicationRunner {
             log.info("演示数据已存在。商城 http://localhost:5174  运营平台 http://localhost:5173");
             return;
         }
-        ShopUser demo = user("demo", "demo123", "演示买家", "USER");
-        user("buyer", "buyer123", "体验买家", "USER");
-        user("admin", "admin123", "运营同学", "ADMIN");
+        ShopUser demo = user("demo", "demo123", "演示买家", "USER", AccountAuthUpgrade.DEMO_PHONE);
+        user("buyer", "buyer123", "体验买家", "USER", AccountAuthUpgrade.BUYER_PHONE);
+        user("admin", "admin123", "运营同学", "ADMIN", null);
 
         CatalogInstaller.Layout layout = installer.install();
 
@@ -174,14 +178,16 @@ public class DemoDataSeeder implements ApplicationRunner {
         line.setCouponShare(Money.ZERO);
         lines.save(line);
 
-        log.info("演示数据已写入。买家 demo / demo123 ，buyer / buyer123 ；运营 admin / admin123");
+        log.info("演示数据已写入。买家 demo / demo123（{}），buyer / buyer123（{}）；运营 admin / admin123",
+                AccountAuthUpgrade.DEMO_PHONE, AccountAuthUpgrade.BUYER_PHONE);
         log.info("商城 http://localhost:5174  运营平台 http://localhost:5173  接口 http://localhost:8080");
     }
 
-    private ShopUser user(String username, String password, String nickname, String role) {
+    private ShopUser user(String username, String password, String nickname, String role, String phone) {
         ShopUser user = new ShopUser();
         user.setUsername(username);
-        user.setPassword(password);
+        user.setPassword(passwordEncoder.encode(password));
+        user.setPhone(phone);
         user.setNickname(nickname);
         user.setRole(role);
         return users.save(user);

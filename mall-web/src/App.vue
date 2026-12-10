@@ -20,6 +20,7 @@
 <script setup>
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { api, clearMallSession } from './api'
 
 const route = useRoute()
 const router = useRouter()
@@ -36,9 +37,13 @@ function onToast(event) {
 function onUser() {
   user.value = JSON.parse(localStorage.getItem('yks-mall-user') || 'null')
 }
-function logout() {
-  localStorage.removeItem('yks-mall-token')
-  localStorage.removeItem('yks-mall-user')
+async function logout() {
+  try {
+    await api('/auth/logout', { method: 'POST' })
+  } catch {
+    /* 令牌已经失效时，本地仍然清掉 */
+  }
+  clearMallSession()
   user.value = null
   router.push('/login')
 }

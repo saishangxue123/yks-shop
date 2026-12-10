@@ -8,6 +8,7 @@ import OrderDetail from './views/OrderDetail.vue'
 import Coupons from './views/Coupons.vue'
 import Agent from './views/Agent.vue'
 import Login from './views/Login.vue'
+import { mallLoggedIn } from './api'
 
 const router = createRouter({
   history: createWebHistory(),
@@ -25,7 +26,7 @@ const router = createRouter({
 })
 
 router.beforeEach((to) => {
-  if (to.meta.auth && !localStorage.getItem('yks-mall-token')) {
+  if (to.meta.auth && !mallLoggedIn()) {
     return '/login?redirect=' + encodeURIComponent(to.fullPath)
   }
 })

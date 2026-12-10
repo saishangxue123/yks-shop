@@ -12,6 +12,7 @@ import Promotion from './views/Promotion.vue'
 import PurchaseLimit from './views/PurchaseLimit.vue'
 import TimedSale from './views/TimedSale.vue'
 import Freight from './views/Freight.vue'
+import { adminLoggedIn } from './api'
 
 const router = createRouter({
   history: createWebHistory(),
@@ -39,7 +40,7 @@ const router = createRouter({
 })
 
 router.beforeEach((to) => {
-  if (to.path !== '/login' && !localStorage.getItem('yks-admin-token')) return '/login'
+  if (to.path !== '/login' && !adminLoggedIn()) return '/login'
 })
 
 export default router
